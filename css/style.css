@@ -311,3 +311,4 @@ td { padding: 10px; border-bottom: 1px solid #22261e; }
     .container { padding: 20px 14px 30px; }
     .card { padding: 20px; }
 }
+   .card p + .btn { margin-top: 18px; }
