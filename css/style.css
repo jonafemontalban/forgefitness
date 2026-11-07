@@ -312,3 +312,5 @@ td { padding: 10px; border-bottom: 1px solid #22261e; }
     .card { padding: 20px; }
 }
    .card p + .btn { margin-top: 18px; }
+   .card p + .btn { margin-top: 18px; }
+   .resend-form { margin-top: 14px; }
