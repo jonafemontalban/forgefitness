@@ -2,22 +2,22 @@
 require_once __DIR__ . '/php/bootstrap.php';
 require_once __DIR__ . '/php/layout.php';
 require_once __DIR__ . '/php/otp.php';
+require_once __DIR__ . '/php/auth.php';
 
-// The OTP step cannot be skipped: without a pending registration, go back (handout 6.2).
+// The OTP step cannot be skipped: without a pending step, go back (handout 6.2).
 $pending = $_SESSION['pending_otp'] ?? null;
-if (!is_array($pending) || ($pending['purpose'] ?? '') !== 'register' || empty($pending['user_id'])) {
-    redirect('register.php');
+$purpose = is_array($pending) ? (string)($pending['purpose'] ?? '') : '';
+if (!in_array($purpose, ['register', 'login', 'reset'], true) || empty($pending['user_id'])) {
+    redirect('login.php');
 }
 $userId = (string)$pending['user_id'];
 
-$st = db()->prepare('SELECT email, username, is_verified FROM users WHERE id_number = ?');
+$st = db()->prepare('SELECT email, username, first_name, role, is_verified FROM users WHERE id_number = ?');
 $st->execute([$userId]);
 $user = $st->fetch();
-if (!$user) {
-    unset($_SESSION['pending_otp']);
-    redirect('register.php');
-}
-if ((int)$user['is_verified'] === 1) {
+if (!$user
+    || ($purpose === 'register' && (int)$user['is_verified'] === 1)
+    || ($purpose !== 'register' && (int)$user['is_verified'] !== 1)) {
     unset($_SESSION['pending_otp']);
     redirect('login.php');
 }
@@ -26,10 +26,10 @@ $message   = '';
 $error     = '';
 $codeError = '';
 
-// Send the first code once, right after the registration form was saved.
+// Send the first code once, right after the previous step succeeded.
 if (empty($pending['sent'])) {
     $_SESSION['pending_otp']['sent'] = true;
-    $r = otp_issue($userId, 'register', $user['email'], $user['username']);
+    $r = otp_issue($userId, $purpose, $user['email'], $user['username']);
     if ($r['ok']) {
         $message = 'We sent a 6-digit code to ' . mask_email($user['email']) . '.';
     } else {
@@ -42,32 +42,59 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
 
     if ($action === 'resend') {
-        $r = otp_issue($userId, 'register', $user['email'], $user['username']);
+        $r = otp_issue($userId, $purpose, $user['email'], $user['username']);
         if ($r['ok']) {
             $message = 'A new code was sent to ' . mask_email($user['email']) . '. The previous code no longer works.';
         } else {
             $error = $r['error'];
         }
     } elseif ($action === 'verify') {
-        $res = otp_verify($userId, 'register', (string)($_POST['otp'] ?? ''), $user['username']);
+        $res = otp_verify($userId, $purpose, (string)($_POST['otp'] ?? ''), $user['username']);
         if ($res['ok']) {
-            db()->prepare('UPDATE users SET is_verified = 1 WHERE id_number = ?')->execute([$userId]);
-            log_event('ACCOUNT_VERIFIED', $user['username'], $userId);
-            unset($_SESSION['pending_otp']);
-            $_SESSION['flash_success'] = 'Your account is verified. You can now log in.';
-            redirect('login.php');
+            if ($purpose === 'register') {
+                db()->prepare('UPDATE users SET is_verified = 1 WHERE id_number = ?')->execute([$userId]);
+                log_event('ACCOUNT_VERIFIED', $user['username'], $userId);
+                unset($_SESSION['pending_otp']);
+                $_SESSION['flash_success'] = 'Your account is verified. You can now log in.';
+                redirect('login.php');
+            }
+
+            if ($purpose === 'reset') {
+                // The server remembers that every step was completed. Single use, 10 minutes.
+                session_regenerate_id(true);
+                $_SESSION['reset_ok'] = ['user_id' => $userId, 'expires' => time() + 600];
+                unset($_SESSION['pending_otp'], $_SESSION['reset_flow']);
+                redirect('change_password.php');
+            }
+
+            // Log-in: password AND OTP are correct. Only now does a session exist.
+            session_regenerate_id(true);
+            $_SESSION['user_id']       = $userId;
+            $_SESSION['username']      = $user['username'];
+            $_SESSION['first_name']    = $user['first_name'];
+            $_SESSION['role']          = $user['role'];
+            $_SESSION['last_activity'] = time();
+            unset($_SESSION['pending_otp'], $_SESSION['last_login_user']);
+            lock_reset($user['username']);
+            log_event('LOGIN_SUCCESS', $user['username'], $userId);
+            redirect('dashboard.php');   // admins are sent to their own page in a later step
         }
         $codeError = $res['message'];
     }
 }
 
-$state  = otp_state($userId, 'register');
+$state  = otp_state($userId, $purpose);
 $locked = $state['resends_left'] === 0 && $state['cooldown'] === 0;
+$title  = match ($purpose) {
+    'login' => 'Log-in verification',
+    'reset' => 'Password reset verification',
+    default => 'Verify your account',
+};
 
-page_header('Verify your account', 'verify');
+page_header($title, 'verify');
 ?>
 <div class="card">
-    <h1>Verify your account</h1>
+    <h1><?= h($title) ?></h1>
     <p class="sub">Enter the 6-digit code sent to <?= h(mask_email($user['email'])) ?>. It expires in <?= (int)seed()['otp_minutes'] ?> minutes.</p>
 
     <?php if ($message): ?><div class="alert alert-success"><?= h($message) ?></div><?php endif; ?>
