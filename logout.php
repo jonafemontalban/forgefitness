@@ -1,10 +1,11 @@
 <?php
-require_once "config.php";
+require_once __DIR__ . '/php/bootstrap.php';
+
+no_cache_headers();
 $_SESSION = [];
-if (ini_get("session.use_cookies")) {
-    $params = session_get_cookie_params();
-    setcookie(session_name(), "", time() - 42000, $params["path"], $params["domain"], $params["secure"], $params["httponly"]);
+if (ini_get('session.use_cookies')) {
+    $p = session_get_cookie_params();
+    setcookie(session_name(), '', time() - 42000, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
 }
-session_destroy();
-header("Location: login.php", true, 303);
-exit;
+session_destroy();   // Log-out destroys the session (protection 6)
+redirect('login.php');
