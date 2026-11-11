@@ -97,16 +97,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if ($formError === '') {
-                log_event('REGISTER_SUBMITTED', $old['username'], $old['id_number']);
+                log_event('REGISTERED', $old['username'], $old['id_number']);
                 session_regenerate_id(true);
                 $_SESSION['pending_otp'] = ['user_id' => $old['id_number'], 'purpose' => 'register'];
-                redirect('verify_otp.php');     // built in the next step
+                redirect('verify_otp.php');
             }
         }
     }
 }
 
 $err = fn(string $k): string => $errors[$k] ?? '';
+$s   = seed();
+
+// Age shown again after the server sends the form back with errors.
+$ageText = '';
+if ($old['birthdate'] !== '' && ($a = calc_age($old['birthdate'])) !== null && $a >= 0) {
+    $ageText = $a . ' years old';
+}
 
 page_header('Register', 'register');
 ?>
@@ -117,19 +124,34 @@ page_header('Register', 'register');
     <?php if ($formError): ?><div class="alert alert-error"><?= h($formError) ?></div><?php endif; ?>
     <?php if ($errors): ?><div class="alert alert-error">Please fix the highlighted fields below.</div><?php endif; ?>
 
+    <!-- Seeded limits for the browser script. Plain data, no inline script. -->
+    <div id="reg-config"
+         data-name-max="<?= (int)$s['name_max'] ?>"
+         data-username-min="<?= (int)$s['username_min'] ?>"
+         data-username-max="<?= (int)$s['username_max'] ?>"
+         data-password-min="<?= (int)$s['password_min'] ?>"
+         data-password-max="<?= (int)$s['password_max'] ?>"
+         data-check-url="<?= h(url('check_username.php')) ?>"></div>
+    <div id="pw-rules" data-min="<?= (int)$s['password_min'] ?>"></div>
+
     <form method="POST" action="<?= h(url('register.php')) ?>" id="register-form" novalidate>
         <?= csrf_field() ?>
 
         <h2>Personal information</h2>
-        <?php form_field('id_number', 'ID Number', ['value' => $old['id_number'], 'placeholder' => 'xxxx-xxxx', 'maxlength' => 9, 'error' => $err('id_number')]); ?>
+        <?php form_field('id_number', 'ID Number', ['value' => $old['id_number'], 'placeholder' => 'xxxx-xxxx', 'maxlength' => 9, 'inputmode' => 'numeric', 'error' => $err('id_number')]); ?>
         <div class="form-grid">
-            <?php form_field('first_name', 'First Name', ['value' => $old['first_name'], 'maxlength' => seed()['name_max'], 'error' => $err('first_name')]); ?>
-            <?php form_field('middle_name', 'Middle Name', ['required' => false, 'value' => $old['middle_name'], 'maxlength' => seed()['name_max'], 'error' => $err('middle_name')]); ?>
-            <?php form_field('family_name', 'Family Name', ['value' => $old['family_name'], 'maxlength' => seed()['name_max'], 'error' => $err('family_name')]); ?>
+            <?php form_field('first_name', 'First Name', ['value' => $old['first_name'], 'maxlength' => $s['name_max'], 'error' => $err('first_name')]); ?>
+            <?php form_field('middle_name', 'Middle Name', ['required' => false, 'value' => $old['middle_name'], 'maxlength' => $s['name_max'], 'error' => $err('middle_name')]); ?>
+            <?php form_field('family_name', 'Family Name', ['value' => $old['family_name'], 'maxlength' => $s['name_max'], 'error' => $err('family_name')]); ?>
             <?php form_select('name_ext', 'Name Extension', ['Jr.', 'Sr.', 'Other'], ['required' => false, 'value' => $old['name_ext'], 'placeholder' => 'None', 'error' => $err('name_ext')]); ?>
         </div>
         <?php form_field('name_ext_other', 'Roman numeral (only if Other)', ['required' => false, 'value' => $old['name_ext_other'], 'maxlength' => 4, 'placeholder' => 'I to X', 'error' => $err('name_ext_other')]); ?>
         <?php form_field('birthdate', 'Birthdate', ['type' => 'date', 'value' => $old['birthdate'], 'error' => $err('birthdate')]); ?>
+        <div class="field">
+            <label for="age_display">Age</label>
+            <input type="text" id="age_display" value="<?= h($ageText) ?>" readonly tabindex="-1">
+            <p class="hint">Calculated from your birthdate.</p>
+        </div>
 
         <h2>Address</h2>
         <?php form_field('purok_street', 'Purok / Street', ['value' => $old['purok_street'], 'maxlength' => 50, 'error' => $err('purok_street')]); ?>
@@ -143,11 +165,29 @@ page_header('Register', 'register');
 
         <h2>Account</h2>
         <?php form_field('email', 'Email Address', ['type' => 'email', 'value' => $old['email'], 'maxlength' => 100, 'autocomplete' => 'email', 'error' => $err('email')]); ?>
-        <?php form_field('username', 'Username', ['value' => $old['username'], 'maxlength' => seed()['username_max'], 'autocomplete' => 'username', 'error' => $err('username')]); ?>
-        <p class="hint">Letters and digits only, starting with a letter. <?= (int)seed()['username_min'] ?> to <?= (int)seed()['username_max'] ?> characters.</p>
-        <?php form_field('password', 'Password', ['type' => 'password', 'maxlength' => seed()['password_max'], 'autocomplete' => 'new-password', 'error' => $err('password')]); ?>
-        <p class="hint">At least <?= (int)seed()['password_min'] ?> characters with upper and lower case letters, numbers and symbols.</p>
-        <?php form_field('password2', 'Confirm Password', ['type' => 'password', 'maxlength' => seed()['password_max'], 'autocomplete' => 'new-password', 'error' => $err('password2')]); ?>
+        <?php form_field('username', 'Username', ['value' => $old['username'], 'maxlength' => $s['username_max'], 'autocomplete' => 'username', 'error' => $err('username')]); ?>
+        <p class="hint">Letters and digits only, starting with a letter. <?= (int)$s['username_min'] ?> to <?= (int)$s['username_max'] ?> characters.</p>
+
+        <div class="field">
+            <label for="password">Password<span class="req">*</span></label>
+            <div class="pw-wrap">
+                <input type="password" id="password" name="password" maxlength="<?= (int)$s['password_max'] ?>" autocomplete="new-password">
+                <button type="button" class="toggle-pw" data-target="password">SHOW</button>
+            </div>
+            <div class="meter"><div class="meter-bar" id="meter-bar"></div></div>
+            <p class="meter-label" id="meter-label"></p>
+            <p class="hint">At least <?= (int)$s['password_min'] ?> characters with upper and lower case letters, numbers and symbols.</p>
+            <p class="error" id="err-password" data-error-for="password"><?= h($err('password')) ?></p>
+        </div>
+
+        <div class="field">
+            <label for="password2">Confirm Password<span class="req">*</span></label>
+            <div class="pw-wrap">
+                <input type="password" id="password2" name="password2" maxlength="<?= (int)$s['password_max'] ?>" autocomplete="new-password">
+                <button type="button" class="toggle-pw" data-target="password2">SHOW</button>
+            </div>
+            <p class="error" id="err-password2" data-error-for="password2"><?= h($err('password2')) ?></p>
+        </div>
 
         <h2>Security questions</h2>
         <?php foreach ($qNumbers as $i => $qn): ?>
@@ -180,4 +220,4 @@ page_header('Register', 'register');
     </form>
     <p class="footer-note">Already a member? <a href="<?= h(url('login.php')) ?>">Log in</a></p>
 </div>
-<?php page_footer(['js/captcha.js']); ?>
+<?php page_footer(['js/captcha.js', 'js/password.js', 'js/register.js']); ?>
