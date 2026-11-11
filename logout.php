@@ -8,4 +8,4 @@ if (ini_get('session.use_cookies')) {
     setcookie(session_name(), '', time() - 42000, $p['path'], $p['domain'], $p['secure'], $p['httponly']);
 }
 session_destroy();   // Log-out destroys the session (protection 6)
-redirect('login.php');
+redirect(isset($_GET['timeout']) ? 'login.php?timeout=1' : 'login.php');
