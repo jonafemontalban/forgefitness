@@ -8,6 +8,7 @@ return [
     'app_name' => 'Forge Fitness',
     'base_url' => '/forgefitness',
     'owner_name' => 'Your Namr',
+    'site_url' => 'http://localhost',
 
     'db' => [
         'host' => 'localhost',
