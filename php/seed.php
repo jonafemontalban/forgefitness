@@ -26,7 +26,7 @@ function seed(): array
         'lock_tier2'         => 30 + (2 * $d1),
         'lock_tier3'         => 60 + (4 * $d1),
         'otp_minutes'        => 3 + ($d2 % 3),
-        'idle_minutes'       => 5 + ($d1 % 5),
+        'idle_minutes'       =>5 + ($d1 % 5),
         'ip_block_threshold' => 8 + $d2,
         'auth_questions'     => [
             ($d2 % 8) + 1,
