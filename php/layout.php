@@ -23,7 +23,7 @@ function nav_links(string $page, bool $loggedIn): array
     return $links;
 }
 
-  function page_header(string $title, string $page = 'other', string $mainClass = ''): void
+function page_header(string $title, string $page = 'other', string $mainClass = ''): void
 {
     $app      = config()['app_name'];
     $loggedIn = !empty($_SESSION['user_id']);
@@ -46,7 +46,7 @@ function nav_links(string $page, bool $loggedIn): array
         <?php endforeach; ?>
     </nav>
 </header>
-  <main class="container<?= $mainClass !== '' ? ' ' . h($mainClass) : '' ?>">
+<main class="container<?= $mainClass !== '' ? ' ' . h($mainClass) : '' ?>">
 <?php
 }
 
@@ -78,5 +78,54 @@ function page_footer(array $scripts = []): void
 <?php endif; ?>
 </body>
 </html>
+<?php
+}
+
+/**
+ * A text-like input: name ABOVE the box, red * if required, red "optional" if not,
+ * and its own error message directly under it (handout 3.3).
+ * Options: type, required, value, error, placeholder, maxlength, autocomplete, inputmode, readonly
+ */
+function form_field(string $name, string $label, array $o = []): void
+{
+    $type     = $o['type'] ?? 'text';
+    $required = $o['required'] ?? true;
+    $value    = $type === 'password' ? '' : (string)($o['value'] ?? '');
+    $error    = (string)($o['error'] ?? '');
+    $attrs    = '';
+    foreach (['placeholder', 'maxlength', 'autocomplete', 'inputmode'] as $a) {
+        if (isset($o[$a])) {
+            $attrs .= ' ' . $a . '="' . h($o[$a]) . '"';
+        }
+    }
+    if (!empty($o['readonly'])) {
+        $attrs .= ' readonly';
+    }
+    ?>
+<div class="field">
+    <label for="<?= h($name) ?>"><?= h($label) ?><?php if ($required): ?><span class="req">*</span><?php else: ?> <span class="opt">optional</span><?php endif; ?></label>
+    <input type="<?= h($type) ?>" id="<?= h($name) ?>" name="<?= h($name) ?>" value="<?= h($value) ?>"<?= $attrs ?>>
+    <p class="error" id="err-<?= h($name) ?>" data-error-for="<?= h($name) ?>"><?= h($error) ?></p>
+</div>
+<?php
+}
+
+/** A dropdown. $options = list of strings. The SERVER must still check the value. */
+function form_select(string $name, string $label, array $options, array $o = []): void
+{
+    $required = $o['required'] ?? true;
+    $selected = (string)($o['value'] ?? '');
+    $error    = (string)($o['error'] ?? '');
+    ?>
+<div class="field">
+    <label for="<?= h($name) ?>"><?= h($label) ?><?php if ($required): ?><span class="req">*</span><?php else: ?> <span class="opt">optional</span><?php endif; ?></label>
+    <select id="<?= h($name) ?>" name="<?= h($name) ?>">
+        <option value=""><?= h($o['placeholder'] ?? 'Select...') ?></option>
+        <?php foreach ($options as $opt): ?>
+            <option value="<?= h($opt) ?>"<?= $opt === $selected ? ' selected' : '' ?>><?= h($opt) ?></option>
+        <?php endforeach; ?>
+    </select>
+    <p class="error" id="err-<?= h($name) ?>" data-error-for="<?= h($name) ?>"><?= h($error) ?></p>
+</div>
 <?php
 }
