@@ -77,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             unset($_SESSION['pending_otp'], $_SESSION['last_login_user']);
             lock_reset($user['username']);
             log_event('LOGIN_SUCCESS', $user['username'], $userId);
-            redirect('dashboard.php');   // admins are sent to their own page in a later step
+            redirect($user['role'] === 'admin' ? 'admin_dashboard.php' : 'dashboard.php');  // admins are sent to their own page in a later step
         }
         $codeError = $res['message'];
     }

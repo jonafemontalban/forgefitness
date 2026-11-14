@@ -2,7 +2,10 @@
 require_once __DIR__ . '/php/bootstrap.php';
 require_once __DIR__ . '/php/layout.php';
 
-require_login();   // checks the session BEFORE anything is shown
+require_login();  // checks the session BEFORE anything is shown
+if (($_SESSION['role'] ?? '') === 'admin') {
+    redirect('admin_dashboard.php');
+}
 
 $st = db()->prepare('SELECT * FROM users WHERE id_number = ?');
 $st->execute([$_SESSION['user_id']]);
