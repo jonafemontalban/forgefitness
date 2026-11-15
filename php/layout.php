@@ -62,7 +62,7 @@ function page_footer(array $scripts = []): void
 </footer>
 <?php if ($loggedIn): ?>
 <div id="idle-config"
-     data-seconds="<?= (int)seed()['idle_minutes']?>"
+     data-seconds="<?= (int)(seed()['idle_minutes'] * 60) ?>"
      data-ping-url="<?= h(url('ping.php')) ?>"
      data-logout-url="<?= h(url('logout.php?timeout=1')) ?>"></div>
 <div id="idle-warning" class="idle-warning is-hidden" role="alertdialog" aria-live="assertive">
