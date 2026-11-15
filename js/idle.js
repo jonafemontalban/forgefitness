@@ -8,7 +8,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var total = parseInt(cfg.getAttribute('data-seconds'), 10);
     var pingUrl = cfg.getAttribute('data-ping-url');
     var logoutUrl = cfg.getAttribute('data-logout-url');
-    var WARN_AT = 60;                                   // warn one minute before
+    var WARN_AT = 20;                                   // warn one minute before
     var deadline = Date.now() + total * 1000;           // when the server will call us idle
 
     function tick() {
