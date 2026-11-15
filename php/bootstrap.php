@@ -45,7 +45,7 @@ if (session_status() === PHP_SESSION_NONE) {
 
 /* Idle timeout (seeded). Polling pages define('NO_ACTIVITY_TOUCH', true) first. */
 if (!empty($_SESSION['user_id'])) {
-    $limit = seed()['idle_minutes'] * 60;
+    $limit = seed()['idle_seconds'];
     $last  = $_SESSION['last_activity'] ?? time();
     if (time() - $last > $limit) {
         $_SESSION = [];
