@@ -1,9 +1,7 @@
 <?php
 /**
- * seed.php - every seeded limit in one place (handout section 2.2).
- *
- * Change ONLY D1 and D2 below: the last two digits of YOUR student number.
- * Example: 2410-0897  ->  D1 = 9, D2 = 7
+ * seed.php - the security settings every student uses (handout section 2.3).
+ * The instructor replaced the student-number formulas with these fixed values.
  */
 function seed(): array
 {
@@ -12,33 +10,26 @@ function seed(): array
         return $s;
     }
 
-    $d1 = 9;   // second-to-last digit  <-- CHANGE ME
-    $d2 = 7;   // last digit            <-- CHANGE ME
-
     $s = [
-        'username_min'       => 6 + ($d1 % 3),
-        'username_max'       => 16 + ($d2 % 5),
-        'password_min'       => 8 + ($d2 % 4),
+        'username_min'       => 6,
+        'username_max'       => 20,
+        'password_min'       => 8,
         'password_max'       => 64,
-        'name_max'           => 20 + $d2,
-        'forgot_after'       => 2 + ($d1 % 2),
-        'lock_tier1'         => 15 + $d1,
-        'lock_tier2'         => 30 + (2 * $d1),
-        'lock_tier3'         => 60 + (4 * $d1),
-        'otp_minutes'        => 3 + ($d2 % 3),
-        'idle_seconds'       => 60,
-        'idle_grace_seconds' => 15, 
-        'ip_block_threshold' => 8 + $d2,
-        'auth_questions'     => [
-            ($d2 % 8) + 1,
-            (($d2 + 3) % 8) + 1,
-            (($d2 + 5) % 8) + 1,
-        ],
+        'name_max'           => 50,
+        'forgot_after'       => 2,     // failed log-ins before "Forgot Password?" appears
+        'lock_tier1'         => 15,    // seconds, after 3 failed log-ins
+        'lock_tier2'         => 30,    // seconds, after 3 more
+        'lock_tier3'         => 60,    // seconds, after 3 more (and every 3 after that)
+        'otp_minutes'        => 5,
+        // Idle timeout = 15 minutes in total: 14 quiet minutes, then a 60-second countdown.
+        'idle_seconds'       => 840,
+        'idle_grace_seconds' => 60,
+        'ip_block_threshold' => 10,    // failures in 10 minutes, any account
     ];
     return $s;
 }
 
-/** Question bank from handout section 5. */
+/** Question bank from handout section 5. Each user picks 3 DIFFERENT questions. */
 function auth_question_bank(): array
 {
     return [
