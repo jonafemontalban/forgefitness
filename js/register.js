@@ -86,13 +86,20 @@ document.addEventListener('DOMContentLoaded', function () {
         if (p.length >= PW_MIN && types >= 3) { return 'Medium'; }
         return 'Weak';
     }
-
-        /* The three questions must each be chosen, and all different (same rule as validation.php). */
+            /* The three questions must each be chosen, and all different (same rule as validation.php). */
     function question(name) {
         var v = val(name);
         if (v === '') { return 'Please choose a question.'; }
         var same = ['question_1', 'question_2', 'question_3'].filter(function (n) { return val(n) === v; });
         return same.length > 1 ? 'Please choose three different questions.' : '';
+    }
+    function answer(name) {
+        var v = val(name);
+        if (v === '') { return 'Answer is required.'; }
+        if (/\s{2,}/.test(v)) { return 'Double space is not allowed.'; }
+        if (!/^[A-Za-z ]+$/.test(v)) { return 'Answer may contain letters and spaces only.'; }
+        if (v.length < 2 || v.length > 50) { return 'Answer must be 2 to 50 characters.'; }
+        return '';
     }
 
     /* ---------- username availability ---------- */
@@ -210,6 +217,9 @@ document.addEventListener('DOMContentLoaded', function () {
         question_1: function () { return question('question_1'); },
         question_2: function () { return question('question_2'); },
         question_3: function () { return question('question_3'); },
+        answer_1: function () { return answer('answer_1'); },
+        answer_2: function () { return answer('answer_2'); },
+        answer_3: function () { return answer('answer_3'); },
         emergency_contact: function () {
             return /^09\d{9}$/.test(val('emergency_contact')) ? '' : 'Contact number must be 11 digits and start with 09.';
         },
@@ -316,7 +326,6 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         }
     });
-    
 
     form.addEventListener('focusout', function (e) {
         var name = e.target.name;
