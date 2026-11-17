@@ -9,11 +9,46 @@ if (!empty($_SESSION['user_id'])) {
     redirect('dashboard.php');
 }
 
-// The same three questions are shown for EVERY username (they come from the seed),
-// so nothing reveals whether the username exists (protection 4).
-$bank     = auth_question_bank();
-$qNumbers = seed()['auth_questions'];
-$generic  = 'The information you entered is incorrect.';
+$bank    = auth_question_bank();
+$generic = 'The information you entered is incorrect.';
+
+/**
+ * The 3 questions this username will see (protection 4: no username enumeration).
+ * A real, verified account shows the 3 questions its owner picked. Any other username
+ * (unknown or unverified) shows 3 questions picked from a KEYED hash of the name, so the
+ * same name always gets the same questions and nothing tells a real account from a fake one.
+ * Both kinds of list are sorted the same way.
+ */
+function questions_for_reset(string $username, ?string $userId, bool $usable): array
+{
+    if ($userId !== null && $usable) {
+        $st = db()->prepare('SELECT question_no FROM auth_answers WHERE user_id = ? ORDER BY question_no');
+        $st->execute([$userId]);
+        $real = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+        if (count($real) === 3) {
+            return $real;
+        }
+    }
+    $keys   = array_keys(auth_question_bank());
+    $digest = hash_hmac('sha256', strtolower($username), enc_key(), true);
+    $picked = [];
+    for ($i = 0; $i < strlen($digest) && count($picked) < 3; $i++) {
+        $n = $keys[ord($digest[$i]) % count($keys)];
+        if (!in_array($n, $picked, true)) {
+            $picked[] = $n;
+        }
+    }
+    foreach ($keys as $n) {                       // safety net, practically never needed
+        if (count($picked) >= 3) {
+            break;
+        }
+        if (!in_array($n, $picked, true)) {
+            $picked[] = $n;
+        }
+    }
+    sort($picked);
+    return $picked;
+}
 
 $errors    = [];
 $formError = '';
@@ -48,10 +83,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $user = $st->fetch() ?: null;
                 }
                 // Same next screen whether the username exists or not.
+                $usable = $user && (int)$user['is_verified'] === 1;
                 $_SESSION['reset_flow'] = [
-                    'username' => $username,
-                    'user_id'  => $user['id_number'] ?? null,
-                    'usable'   => $user && (int)$user['is_verified'] === 1,
+                    'username'  => $username,
+                    'user_id'   => $user['id_number'] ?? null,
+                    'usable'    => $usable,
+                    'questions' => questions_for_reset($username, $user['id_number'] ?? null, (bool)$usable),
                 ];
                 log_event('RESET_REQUESTED', $username, $user['id_number'] ?? null, 'identify step');
                 redirect('forgot_password.php');
@@ -69,7 +106,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $a1 = trim((string)($_POST['answer'] ?? ''));
             $a2 = trim((string)($_POST['answer2'] ?? ''));
 
-            if (!in_array($chosen, $qNumbers, true)) {
+            if (!in_array($chosen, $flow['questions'] ?? [], true)) {
                 $errors['question'] = 'Please choose one of the questions.';
             }
             $ansErr = v_answer($a1);
@@ -118,6 +155,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $flow      = $_SESSION['reset_flow'] ?? null;   // may have just been set
+if (is_array($flow) && !isset($flow['questions'])) {
+    unset($_SESSION['reset_flow']);              // started before this version: begin again
+    $flow = null;
+}
 $remaining = 0;
 if (is_array($flow)) {
     $remaining = max(lock_state((string)$flow['username'])['remaining'], ip_block_remaining());
@@ -170,7 +211,7 @@ page_header('Forgot Password', 'forgot', 'auth');
 
                     <div class="field">
                         <label>Choose the following question<span class="req">*</span></label>
-                        <?php foreach ($qNumbers as $qn): ?>
+                        <?php foreach ($flow['questions'] as $qn): ?>
                             <label class="check">
                                 <input type="radio" name="question" value="<?= (int)$qn ?>"<?= $chosen === $qn ? ' checked' : '' ?>>
                                 <span><?= h($bank[$qn]) ?></span>

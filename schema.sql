@@ -12,9 +12,9 @@ SET FOREIGN_KEY_CHECKS = 1;
 
 CREATE TABLE users (
   id_number             CHAR(9)      NOT NULL PRIMARY KEY,
-  first_name            VARCHAR(40)  NOT NULL,
-  middle_name           VARCHAR(40)  NULL,
-  family_name           VARCHAR(40)  NOT NULL,
+  first_name            VARCHAR(50)  NOT NULL,
+  middle_name           VARCHAR(50)  NULL,
+  family_name           VARCHAR(50)  NOT NULL,
   name_ext              VARCHAR(10)  NULL,
   birthdate             DATE         NOT NULL,
   purok_street          VARCHAR(50)  NOT NULL,

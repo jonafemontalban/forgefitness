@@ -57,7 +57,7 @@ $pdo->prepare(
 
 // The admin can use Forgot Password too, so the three seeded questions get a known answer.
 $ins = $pdo->prepare('INSERT INTO auth_answers (user_id, question_no, answer_hash) VALUES (?,?,?)');
-foreach (seed()['auth_questions'] as $qn) {
+foreach ([1, 2, 3] as $qn) {
     $ins->execute([$id, $qn, password_hash('admin', PASSWORD_DEFAULT)]);
 }
 $pdo->prepare('INSERT INTO password_history (user_id, password_hash, created_at) VALUES (?,?,NOW())')
