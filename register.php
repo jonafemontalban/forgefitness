@@ -10,7 +10,8 @@ if (!empty($_SESSION['user_id'])) {
 
 $fields = ['id_number', 'first_name', 'middle_name', 'family_name', 'name_ext', 'name_ext_other',
            'birthdate', 'purok_street', 'barangay', 'municipality', 'province', 'country', 'zip_code',
-           'email', 'username', 'answer_1', 'answer_2', 'answer_3',
+           'email', 'username', 'question_1', 'question_2', 'question_3',
+           'answer_1', 'answer_2', 'answer_3',
            'emergency_contact', 'fitness_goal', 'start_date', 'medical_notes'];
 $old = [];
 foreach ($fields as $f) {
@@ -20,7 +21,6 @@ foreach ($fields as $f) {
 $errors    = [];
 $formError = '';
 $bank      = auth_question_bank();
-$qNumbers  = seed()['auth_questions'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_verify();
@@ -79,8 +79,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 // Security answers: lowercase, then hashed (never stored as plain text)
                 $ins = $pdo->prepare('INSERT INTO auth_answers (user_id, question_no, answer_hash) VALUES (?,?,?)');
-                foreach ($qNumbers as $i => $qn) {
-                    $ins->execute([$old['id_number'], $qn, password_hash(strtolower($old['answer_' . ($i + 1)]), PASSWORD_DEFAULT)]);
+                for ($i = 1; $i <= 3; $i++) {
+                    $ins->execute([$old['id_number'], (int)$old['question_' . $i], password_hash(strtolower($old['answer_' . $i]), PASSWORD_DEFAULT)]);
                 }
 
                 // First entry of the password history
@@ -190,9 +190,20 @@ page_header('Register', 'register');
         </div>
 
         <h2>Security questions</h2>
-        <?php foreach ($qNumbers as $i => $qn): ?>
-            <?php form_field('answer_' . ($i + 1), $bank[$qn], ['value' => $old['answer_' . ($i + 1)], 'maxlength' => 50, 'autocomplete' => 'off', 'error' => $err('answer_' . ($i + 1))]); ?>
-        <?php endforeach; ?>
+        <p class="hint">Choose three different questions. You will need them if you forget your password.</p>
+        <?php for ($i = 1; $i <= 3; $i++): ?>
+            <div class="field">
+                <label for="question_<?= $i ?>">Question <?= $i ?><span class="req">*</span></label>
+                <select id="question_<?= $i ?>" name="question_<?= $i ?>">
+                    <option value="">Select a question...</option>
+                    <?php foreach ($bank as $num => $text): ?>
+                        <option value="<?= (int)$num ?>"<?= $old['question_' . $i] === (string)$num ? ' selected' : '' ?>><?= h($text) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <p class="error" id="err-question_<?= $i ?>" data-error-for="question_<?= $i ?>"><?= h($err('question_' . $i)) ?></p>
+            </div>
+            <?php form_field('answer_' . $i, 'Answer ' . $i, ['value' => $old['answer_' . $i], 'maxlength' => 50, 'autocomplete' => 'off', 'error' => $err('answer_' . $i)]); ?>
+        <?php endfor; ?>
 
         <h2>Membership details</h2>
         <?php form_field('emergency_contact', 'Emergency Contact Number', ['value' => $old['emergency_contact'], 'maxlength' => 11, 'inputmode' => 'numeric', 'placeholder' => '09xxxxxxxxx', 'error' => $err('emergency_contact')]); ?>

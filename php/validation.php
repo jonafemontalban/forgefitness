@@ -268,7 +268,18 @@ function validate_registration(array $in): array
         $e['password2'] = 'Passwords do not match.';
     }
 
+        // Each person picks 3 DIFFERENT questions from the bank, and answers each one.
+    $bank   = auth_question_bank();
+    $picked = [];
     for ($i = 1; $i <= 3; $i++) {
+        $q = $t("question_$i");
+        if (!ctype_digit($q) || !isset($bank[(int)$q])) {
+            $e["question_$i"] = 'Please choose a question.';
+        } elseif (in_array((int)$q, $picked, true)) {
+            $e["question_$i"] = 'Please choose three different questions.';
+        } else {
+            $picked[] = (int)$q;
+        }
         $set("answer_$i", v_answer($t("answer_$i")));
     }
 

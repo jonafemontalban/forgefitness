@@ -87,13 +87,12 @@ document.addEventListener('DOMContentLoaded', function () {
         return 'Weak';
     }
 
-    function answer(name) {
+        /* The three questions must each be chosen, and all different (same rule as validation.php). */
+    function question(name) {
         var v = val(name);
-        if (v === '') { return 'Answer is required.'; }
-        if (/\s{2,}/.test(v)) { return 'Double space is not allowed.'; }
-        if (!/^[A-Za-z ]+$/.test(v)) { return 'Answer may contain letters and spaces only.'; }
-        if (v.length < 2 || v.length > 50) { return 'Answer must be 2 to 50 characters.'; }
-        return '';
+        if (v === '') { return 'Please choose a question.'; }
+        var same = ['question_1', 'question_2', 'question_3'].filter(function (n) { return val(n) === v; });
+        return same.length > 1 ? 'Please choose three different questions.' : '';
     }
 
     /* ---------- username availability ---------- */
@@ -208,9 +207,9 @@ document.addEventListener('DOMContentLoaded', function () {
         password2: function () {
             return val('password') === val('password2') ? '' : 'Passwords do not match.';
         },
-        answer_1: function () { return answer('answer_1'); },
-        answer_2: function () { return answer('answer_2'); },
-        answer_3: function () { return answer('answer_3'); },
+        question_1: function () { return question('question_1'); },
+        question_2: function () { return question('question_2'); },
+        question_3: function () { return question('question_3'); },
         emergency_contact: function () {
             return /^09\d{9}$/.test(val('emergency_contact')) ? '' : 'Contact number must be 11 digits and start with 09.';
         },
@@ -308,9 +307,16 @@ document.addEventListener('DOMContentLoaded', function () {
         var name = e.target.name;
         if (!name) { return; }
         if (name === 'name_ext') { toggleOther(); }
-        if (name === 'birthdate') { updateAge(); }
+                if (name === 'birthdate') { updateAge(); }
         validateField(name);
+        if (name.indexOf('question_') === 0) {
+            // changing one question can fix or break the other two
+            ['question_1', 'question_2', 'question_3'].forEach(function (n) {
+                if (n !== name && val(n) !== '') { validateField(n); }
+            });
+        }
     });
+    
 
     form.addEventListener('focusout', function (e) {
         var name = e.target.name;
